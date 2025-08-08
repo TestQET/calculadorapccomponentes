@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Calculadora PC</title>
+
+<!-- Estilos básicos -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+
+<style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: auto; padding: 20px; background: #f5f5f5; }
+    h1 { text-align: center; }
+    .componente { margin-bottom: 15px; padding: 10px; background: white; border-radius: 8px; }
+    label { font-weight: bold; display: block; margin-bottom: 5px; }
+    select, input { width: 100%; padding: 8px; margin-bottom: 5px; }
+    button { padding: 8px 12px; cursor: pointer; }
+    .historial { margin-top: 30px; background: white; padding: 10px; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+    th { background: #eee; }
+</style>
+</head>
+<body>
+
+<h1>💻 Calculadora de PC</h1>
+
+<div id="componentes"></div>
+
+<h2>Total: <span id="total">0</span></h2>
+<button onclick="guardarHistorial()">Guardar en historial</button>
+
+<div class="historial">
+    <h2>Historial</h2>
+    <table id="tablaHistorial">
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Total</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<!-- jQuery y Select2 para buscador -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+<script>
+const listaComponentes = [
+    { nombre: "Procesador", archivo: "cpu.json", obligatorio: true },
+    { nombre: "Placa Madre", archivo: "motherboard.json", obligatorio: true },
+    { nombre: "Memoria RAM", archivo: "memory.json", obligatorio: true },
+    { nombre: "Placa de Video", archivo: "video-card.json", obligatorio: false },
+    { nombre: "Fuente de Poder", archivo: "power-supply.json", obligatorio: true },
+    { nombre: "Disco / SSD", archivo: "internal-hard-drive.json", obligatorio: true },
+    { nombre: "Refrigeración CPU", archivo: "cpu-cooler.json", obligatorio: false },
+    { nombre: "Unidad Óptica", archivo: "optical-drive.json", obligatorio: false },
+    { nombre: "Gabinete", archivo: "case.json", obligatorio: true }
+];
+
+const contenedor = document.getElementById("componentes");
+
+// Crear inputs dinámicamente
+listaComponentes.forEach((comp, index) => {
+    const div = document.createElement("div");
+    div.classList.add("componente");
+
+    let html = `<label>${comp.nombre} ${comp.obligatorio ? "" : "<input type='checkbox' id='check-" + index + "' checked> Incluir"}</label>
+                <select id="select-${index}" class="buscador">
+                    <option value="">-- Seleccionar --</option>
+                </select>
+                <input type="number" id="precio-${index}" placeholder="Precio">`;
+
+    div.innerHTML = html;
+    contenedor.appendChild(div);
+
+    // Cargar opciones desde JSON
+    fetch(`data/${comp.archivo}`)
+        .then(res => res.json())
+        .then(data => {
+            const select = document.getElementById(`select-${index}`);
+            data.forEach(item => {
+                const option = document.createElement("option");
+                option.value = item.name;
+                option.textContent = item.name;
+                select.appendChild(option);
+            });
+            // Activar buscador en este select
+            $(`#select-${index}`).select2({ placeholder: `Buscar ${comp.nombre}...` });
+        })
+        .catch(() => {
+            console.warn(`No se pudo cargar ${comp.archivo} (¿falta en /data/?)`);
+        });
+});
+
+// Escuchar cambios para calcular total
+document.addEventListener("input", calcularTotal);
+
+function calcularTotal() {
+    let total = 0;
+    listaComponentes.forEach((comp, index) => {
+        if (!comp.obligatorio) {
+            const check = document.getElementById(`check-${index}`);
+            if (!check.checked) return;
+        }
+        let precio = parseFloat(document.getElementById(`precio-${index}`).value) || 0;
+        precio *= 1.20; // recargo 20% por pieza
+        total += precio;
+    });
+    total *= 1.20; // recargo total final
+    document.getElementById("total").textContent = total.toFixed(2);
+}
+
+function guardarHistorial() {
+    const fecha = new Date().toLocaleString();
+    const total = document.getElementById("total").textContent;
+    const tbody = document.querySelector("#tablaHistorial tbody");
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td contenteditable="true">${fecha}</td>
+                    <td contenteditable="true">${total}</td>
+                    <td><button onclick="this.parentElement.parentElement.remove()">🗑 Eliminar</button></td>`;
+    tbody.appendChild(tr);
+}
+</script>
+
+</body>
+</html>
